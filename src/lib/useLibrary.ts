@@ -57,9 +57,13 @@ export function useLibrary(routeId?: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cv]);
 
+  // save pending edits when the tab closes or the editor is left
   useEffect(() => {
     window.addEventListener("beforeunload", saveNow);
-    return () => window.removeEventListener("beforeunload", saveNow);
+    return () => {
+      window.removeEventListener("beforeunload", saveNow);
+      saveNow();
+    };
   }, [saveNow]);
 
   useEffect(() => { saveCurrentId(currentId); }, [currentId]);
@@ -68,13 +72,13 @@ export function useLibrary(routeId?: string) {
   useEffect(() => {
     if (routeId === idRef.current) return;
     const entry = libRef.current.find((s) => s.id === routeId);
-    if (!entry) return navigate(`/cv/${idRef.current}`, { replace: true });
+    if (!entry) return navigate(`/create/${idRef.current}`, { replace: true });
     saveNow();
     setCurrentId(entry.id);
     setCv(entry.cv);
   }, [routeId, saveNow]);
 
-  const open = (id: string, replace = false) => navigate(`/cv/${id}`, { replace });
+  const open = (id: string, replace = false) => navigate(`/create/${id}`, { replace });
 
   const update = (fn: (lib: SavedCV[]) => SavedCV[]) => {
     saveNow();

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { matchPath, usePath } from "../lib/router";
 import EditorPage from "./EditorPage";
+import HomePage from "./HomePage";
 
-// First match wins. Unknown paths open the last-used CV (EditorPage fixes the URL).
+// First match wins. /create opens the last-used CV (EditorPage adds its id to the URL).
 const routes: [path: string, render: (params: Record<string, string>) => ReactNode][] = [
-  ["/cv/:id", ({ id }) => <EditorPage cvId={id} />],
-  ["*", () => <EditorPage />],
+  ["/create/:id", ({ id }) => <EditorPage cvId={id} />],
+  ["/create", () => <EditorPage />],
+  ["*", () => <HomePage />],
 ];
 
 export function Router() {

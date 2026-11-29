@@ -5,14 +5,15 @@ import {
   type Achievement, type CustomItem, type CV, type Education, type Project, type Experience, type ListOptions, type ListStyle, type SetCv, type Settings,
 } from "../../lib/types";
 import { useAdvanced, useUi } from "../../lib/ui";
-import { Area, Check, Field, Select, Slider, options } from "../common/fields";
+import { Area, Check, Field, Hint, Select, Slider, options } from "../common/fields";
+import { addLink, btn, dangerLink, grid, iconBtn, iconBtnDanger, input, link } from "../common/styles";
 import DesignPanel from "./DesignPanel";
 
 type Spec<T> = [key: keyof T & string, label: string, opts?: { type?: string; wide?: boolean; rows?: number; placeholder?: string }];
 
 function Fields<T>({ item, specs, patch }: { item: T; specs: Spec<T>[]; patch: (p: Partial<T>) => void }) {
   return (
-    <div className="grid">
+    <div className={grid}>
       {specs.map(([key, label, o = {}]) => {
         const props = { label, value: String(item[key] ?? ""), placeholder: o.placeholder, onChange: (v: string) => patch({ [key]: v } as Partial<T>) };
         return o.rows ? <Area key={key} {...props} rows={o.rows} /> : <Field key={key} {...props} type={o.type} wide={o.wide} />;
@@ -35,17 +36,17 @@ function ItemsEditor<T extends { id: string }>({ items, update, blank, addLabel,
       {items.map((item, i) => {
         const patch = (p: Partial<T>) => update((list) => patchById(list, item.id, p));
         return (
-          <div className="item" key={item.id}>
-            <div className="item-controls">
-              <button aria-label="Move up" disabled={i === 0} onClick={() => update((l) => moveAt(l, i, -1))}>↑</button>
-              <button aria-label="Move down" disabled={i === items.length - 1} onClick={() => update((l) => moveAt(l, i, 1))}>↓</button>
-              <button aria-label="Remove" className="danger" onClick={() => update((l) => removeById(l, item.id))}>✕</button>
+          <div className="border-t border-line pt-3 first:border-t-0 first:pt-0" key={item.id}>
+            <div className="mb-1.5 flex justify-end gap-0.5">
+              <button className={iconBtn} aria-label="Move up" disabled={i === 0} onClick={() => update((l) => moveAt(l, i, -1))}>↑</button>
+              <button className={iconBtn} aria-label="Move down" disabled={i === items.length - 1} onClick={() => update((l) => moveAt(l, i, 1))}>↓</button>
+              <button className={iconBtnDanger} aria-label="Remove" onClick={() => update((l) => removeById(l, item.id))}>✕</button>
             </div>
             {specs ? <Fields item={item} specs={specs} patch={patch} /> : render?.(item, patch)}
           </div>
         );
       })}
-      <button className="add" onClick={() => update((l) => [...l, { id: uid(), ...blank() } as T])}>{addLabel}</button>
+      <button className={addLink} onClick={() => update((l) => [...l, { id: uid(), ...blank() } as T])}>{addLabel}</button>
     </>
   );
 }
@@ -57,11 +58,14 @@ function Section({ title, id = title, defaultOpen = true, children }: {
   if (ui.hiddenPanels.includes(id)) return null;
   const open = ui.open[id] ?? defaultOpen;
   return (
-    <details className="section" open={open}>
-      <summary onClick={(e) => { e.preventDefault(); setUi((u) => ({ ...u, open: { ...u.open, [id]: !open } })); }}>
+    <details className="group/panel border-b border-line" open={open}>
+      <summary
+        className="flex cursor-pointer list-none items-center py-3.5 font-semibold after:ml-auto after:font-normal after:text-muted after:content-['+'] group-open/panel:after:content-['−'] [&::-webkit-details-marker]:hidden"
+        onClick={(e) => { e.preventDefault(); setUi((u) => ({ ...u, open: { ...u.open, [id]: !open } })); }}
+      >
         {title}
       </summary>
-      <div className="section-body">{children}</div>
+      <div className="flex flex-col gap-3.5 pb-4.5">{children}</div>
     </details>
   );
 }
@@ -103,11 +107,11 @@ function SkillOptions({ cv, setSetting }: { cv: CV; setSetting: SettingSetter })
   const hasLevels = /\(\d/.test(cv.skills);
   return (
     <>
-      <p className="hint">
+      <Hint>
         Group skills with <code>Label: a, b</code> on their own line. Add a level with <code>React (4)</code> or{" "}
         <code>React (8/10)</code>; levels show with “Level bars” or “Level dots”.
-      </p>
-      <div className="grid">
+      </Hint>
+      <div className={grid}>
         <Select label="Show skills as" value={style} options={[...LIST_STYLES, ...LEVEL_STYLES]} onChange={(v) => setSetting("skillsStyle", v)} />
         {advanced && (
           <>
@@ -144,10 +148,10 @@ function LinkIconOptions({ cv, setSetting }: { cv: CV; setSetting: SettingSetter
     <>
       <Check label="Show logos next to links (email, phone, LinkedIn, GitHub…)" checked={o.show} onChange={(show) => set({ show })} />
       {o.show && advanced && (
-        <div className="grid">
+        <div className={grid}>
           <Select label="Logo colour" value={o.color} onChange={(color) => set({ color })}
             options={options({ accent: "Accent colour", text: "Same as text", brand: "Brand colours (LinkedIn blue…)" })} />
-          <Check className="field-check" label="Also on project links" checked={o.projects} onChange={(projects) => set({ projects })} />
+          <Check className="self-end pb-2" label="Also on project links" checked={o.projects} onChange={(projects) => set({ projects })} />
         </div>
       )}
     </>
@@ -177,18 +181,19 @@ function AddCategory({ onAdd }: { onAdd: (title: string) => void }) {
     onAdd(name.trim());
     close();
   };
-  if (name === null) return <div className="add-category"><button className="add" onClick={() => setName("")}>+ Add category</button></div>;
+  if (name === null) return <div className="py-4"><button className={`${addLink} text-sm`} onClick={() => setName("")}>+ Add category</button></div>;
   return (
-    <div className="add-category category-adder">
+    <div className="flex gap-1.5 py-4">
       <input
+        className={`${input} min-w-0 flex-1`}
         autoFocus
         value={name}
         placeholder="Name, e.g. Awards or Volunteering"
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => (e.key === "Enter" ? add() : e.key === "Escape" && close())}
       />
-      <button className="btn" onClick={add} disabled={!name.trim()}>Add</button>
-      <button className="btn" onClick={close}>Cancel</button>
+      <button className={btn} onClick={add} disabled={!name.trim()}>Add</button>
+      <button className={btn} onClick={close}>Cancel</button>
     </div>
   );
 }
@@ -207,23 +212,23 @@ export default function Editor({ cv, setCv }: { cv: CV; setCv: SetCv }) {
   const updateCategories = updateList("customSections");
 
   return (
-    <div className="editor">
+    <div className="px-5 pt-1 pb-15">
       <Section title="Design">
         <DesignPanel cv={cv} setCv={setCv} />
       </Section>
 
       <Section title="Personal details">
-        <div className="photo-row">
-          {p.photo && <img className="photo-preview" src={p.photo} alt="" />}
-          <label className="btn">
+        <div className="flex items-center gap-2">
+          {p.photo && <img className="mr-1 size-12 rounded-full object-cover" src={p.photo} alt="" />}
+          <label className={`${btn} cursor-pointer`}>
             {p.photo ? "Change photo" : "Add photo"}
             <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && readPhoto(e.target.files[0], setPersonal("photo"))} />
           </label>
-          {p.photo && <button className="btn" onClick={() => setPersonal("photo")("")}>Remove</button>}
+          {p.photo && <button className={btn} onClick={() => setPersonal("photo")("")}>Remove</button>}
         </div>
         <LinkIconOptions cv={cv} setSetting={setSetting} />
-        <p className="hint">A photo is optional. Leave it out when applying in the UK, US, Ireland or Canada.</p>
-        <div className="grid">
+        <Hint>A photo is optional. Leave it out when applying in the UK, US, Ireland or Canada.</Hint>
+        <div className={grid}>
           <Field label="Full name" value={p.name} onChange={setPersonal("name")} />
           <Field label="Job title" value={p.title} onChange={setPersonal("title")} />
           <Field label="Email" type="email" value={p.email} onChange={setPersonal("email")} />
@@ -260,7 +265,7 @@ export default function Editor({ cv, setCv }: { cv: CV; setCv: SetCv }) {
       </Section>
 
       <Section title="Languages">
-        <div className="grid">
+        <div className={grid}>
           {advanced && (
             <Select label="Level scale" value={s.langScale} onChange={(v) => setSetting("langScale", v)}
               options={options({ cefr: "CEFR (A1 – C2)", score: "Score (1 – 10)" })} />
@@ -274,7 +279,7 @@ export default function Editor({ cv, setCv }: { cv: CV; setCv: SetCv }) {
           blank={() => ({ name: "", level: "B1", score: 5 })}
           addLabel="+ Add language"
           render={(l, patch) => (
-            <div className="grid">
+            <div className={grid}>
               <Field label="Language" value={l.name} onChange={(name) => patch({ name })} />
               {s.langScale === "cefr" ? (
                 <Select label="Level" value={l.level} options={CEFR.map((c) => [c, c] as const)}
@@ -306,10 +311,10 @@ export default function Editor({ cv, setCv }: { cv: CV; setCv: SetCv }) {
             <Field label="Category name" value={sec.title} onChange={(title) => patch({ title })} />
             <ItemsEditor items={sec.items} specs={CUSTOM} blank={blankCustom} addLabel="+ Add entry"
               update={(fn) => updateCategories((l) => l.map((x) => (x.id === sec.id ? { ...x, items: fn(x.items) } : x)))} />
-            <div className="category-actions">
-              {i > 0 && <button className="link" onClick={() => updateCategories((l) => moveAt(l, i, -1))}>Move up</button>}
-              {i < cv.customSections.length - 1 && <button className="link" onClick={() => updateCategories((l) => moveAt(l, i, 1))}>Move down</button>}
-              <button className="link danger" onClick={() => confirm(`Delete the "${sec.title || "Untitled"}" category?`) && updateCategories((l) => removeById(l, sec.id))}>
+            <div className="flex justify-end gap-1 border-t border-line pt-2">
+              {i > 0 && <button className={link} onClick={() => updateCategories((l) => moveAt(l, i, -1))}>Move up</button>}
+              {i < cv.customSections.length - 1 && <button className={link} onClick={() => updateCategories((l) => moveAt(l, i, 1))}>Move down</button>}
+              <button className={dangerLink} onClick={() => confirm(`Delete the "${sec.title || "Untitled"}" category?`) && updateCategories((l) => removeById(l, sec.id))}>
                 Delete category
               </button>
             </div>

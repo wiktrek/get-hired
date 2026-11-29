@@ -1,29 +1,27 @@
 import { useEffect, useState } from "react";
 
-// Hash URLs (#/cv/abc) work on any static host and from a local file.
-const currentPath = () => window.location.hash.slice(1) || "/";
+const currentPath = () => window.location.pathname;
+
+// links from the old hash router: #/cv/<id>
+if (window.location.hash.startsWith("#/cv/")) history.replaceState(null, "", `/create/${window.location.hash.slice(5)}`);
 
 export function usePath() {
   const [path, setPath] = useState(currentPath);
   useEffect(() => {
     const onChange = () => setPath(currentPath());
-    window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
+    window.addEventListener("popstate", onChange);
+    return () => window.removeEventListener("popstate", onChange);
   }, []);
   return path;
 }
 
 export function navigate(path: string, { replace = false } = {}) {
   if (currentPath() === path) return;
-  if (!replace) {
-    window.location.hash = path;
-    return;
-  }
-  history.replaceState(null, "", `#${path}`);
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  history[replace ? "replaceState" : "pushState"](null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-/** matchPath("/cv/:id", "/cv/42") → { id: "42" }; "*" matches anything. */
+/** matchPath("/create/:id", "/create/42") → { id: "42" }; "*" matches anything. */
 export function matchPath(pattern: string, path: string): Record<string, string> | null {
   if (pattern === "*") return {};
   const a = pattern.split("/").filter(Boolean);

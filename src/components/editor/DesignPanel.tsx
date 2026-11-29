@@ -4,14 +4,15 @@ import { CV_LANGUAGES, STRINGS, type HeadingKey } from "../../lib/i18n";
 import { moveAt } from "../../lib/list";
 import { FONTS, type CV, type SetCv, type Settings } from "../../lib/types";
 import { useAdvanced } from "../../lib/ui";
-import { Select, Slider, options } from "../common/fields";
+import { ColorField, Hint, Select, Slider, options } from "../common/fields";
+import { grid, iconBtn, label, linkInline, segment, segmented } from "../common/styles";
 import TemplatePicker from "../preview/TemplatePicker";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="design-group">
-      <div className="sub-label">{title}</div>
-      <div className="grid">{children}</div>
+    <div className="flex flex-col gap-2">
+      <div className="text-[12.5px] font-semibold">{title}</div>
+      <div className={grid}>{children}</div>
     </div>
   );
 }
@@ -50,35 +51,32 @@ export default function DesignPanel({ cv, setCv }: { cv: CV; setCv: SetCv }) {
 
   return (
     <>
-      <div className="grid">
-        <div className="field">
-          <span>Template</span>
+      <div className={grid}>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={label}>Template</span>
           <TemplatePicker cv={cv} onChange={(t) => setSetting("template", t)} />
         </div>
         <Select label="CV language" value={s.cvLang} options={options(CV_LANGUAGES)} onChange={(v) => setSetting("cvLang", v)} />
         {advanced && <Select label="Font" value={s.font} options={fontOptions} onChange={(v) => setSetting("font", v)} />}
-        <label className="field">
-          <span>Accent colour</span>
-          <input type="color" value={s.accent} onChange={(e) => setSetting("accent", e.target.value)} />
-        </label>
+        <ColorField label="Accent colour" value={s.accent} onChange={(v) => setSetting("accent", v)} />
       </div>
 
-      {!advanced && customized && <p className="hint">This template has your own changes. Switch to Advanced to edit them.</p>}
+      {!advanced && customized && <Hint>This template has your own changes. Switch to Advanced to edit them.</Hint>}
       {advanced && (
-        <details className="customize">
-          <summary>
+        <details className="group/customize rounded-md border border-line">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-[13px] font-medium after:ml-auto after:text-muted after:content-['+'] group-open/customize:after:content-['−'] [&::-webkit-details-marker]:hidden">
             Customize template
-            {customized && <span className="badge">customized</span>}
+            {customized && <span className="rounded-sm border border-line px-1.5 text-[11px] font-normal text-muted">customized</span>}
           </summary>
-          <div className="customize-body">
-            <p className="hint">
+          <div className="flex flex-col gap-3.5 px-3 pb-3.5">
+            <Hint>
               Changes apply to the {templateName(s.template)} template of this CV only.{" "}
               {customized && (
-                <button className="link inline" onClick={() => setSetting("designOverrides", { ...s.designOverrides, [s.template]: {} })}>
+                <button className={linkInline} onClick={() => setSetting("designOverrides", { ...s.designOverrides, [s.template]: {} })}>
                   Reset to template
                 </button>
               )}
-            </p>
+            </Hint>
 
             <Group title="Layout">
               <Select label="Columns" value={d.layout} onChange={set("layout")}
@@ -122,49 +120,49 @@ export default function DesignPanel({ cv, setCv }: { cv: CV; setCv: SetCv }) {
         </details>
       )}
 
-      <div className="design-group">
-        <div className="sub-label sections-head">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between text-[12.5px] font-semibold">
           Sections
           {advanced && (
             <span>
-              <button className="link inline" onClick={() => setSetting("sections", defaultSections())}>Experience first</button>
+              <button className={`${linkInline} font-normal`} onClick={() => setSetting("sections", defaultSections())}>Experience first</button>
               {" · "}
-              <button className="link inline" onClick={() => setSetting("sections", defaultSections(true))}>Education first</button>
+              <button className={`${linkInline} font-normal`} onClick={() => setSetting("sections", defaultSections(true))}>Education first</button>
             </span>
           )}
         </div>
-        <ul className="section-list">
+        <ul className="rounded-md border border-line">
           {sections.map((sec, i) => (
-            <li key={sec.key} className={sec.hidden ? "hidden" : ""}>
-              <label className="section-toggle">
+            <li key={sec.key} className="flex items-center gap-2 border-t border-line py-1.5 pr-1.5 pl-2.5 first:border-t-0">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={!sec.hidden} onChange={(e) => patchSection(sec.key, { hidden: !e.target.checked })} />
-                <span>{sectionName(cv, sec.key)}</span>
+                <span className={`truncate ${sec.hidden ? "text-muted line-through" : ""}`}>{sectionName(cv, sec.key)}</span>
               </label>
               {advanced && twoColumns && (
-                <div className="segmented" role="group" aria-label="Column">
+                <div className={segmented} role="group" aria-label="Column">
                   {(["main", "side"] as const).map((col) => (
-                    <button key={col} className={sec.column === col ? "on" : ""} onClick={() => patchSection(sec.key, { column: col })}>
+                    <button key={col} className={segment(sec.column === col)} onClick={() => patchSection(sec.key, { column: col })}>
                       {col === "main" ? "Main" : "Side"}
                     </button>
                   ))}
                 </div>
               )}
               {advanced && (
-                <div className="item-controls">
-                  <button aria-label="Move up" disabled={i === 0} onClick={() => updateSections((l) => moveAt(l, i, -1))}>↑</button>
-                  <button aria-label="Move down" disabled={i === sections.length - 1} onClick={() => updateSections((l) => moveAt(l, i, 1))}>↓</button>
+                <div className="flex gap-0.5">
+                  <button className={iconBtn} aria-label="Move up" disabled={i === 0} onClick={() => updateSections((l) => moveAt(l, i, -1))}>↑</button>
+                  <button className={iconBtn} aria-label="Move down" disabled={i === sections.length - 1} onClick={() => updateSections((l) => moveAt(l, i, 1))}>↓</button>
                 </div>
               )}
             </li>
           ))}
         </ul>
-        <p className="hint">
+        <Hint>
           Untick to hide a section.{advanced && " Use the arrows to reorder and Main / Side to pick a column."} Double-click a heading on the CV to
           rename it.{" "}
           {Object.values(cv.sectionTitles).some(Boolean) && (
-            <button className="link inline" onClick={() => setCv((c) => ({ ...c, sectionTitles: {} }))}>Reset headings</button>
+            <button className={linkInline} onClick={() => setCv((c) => ({ ...c, sectionTitles: {} }))}>Reset headings</button>
           )}
-        </p>
+        </Hint>
       </div>
     </>
   );

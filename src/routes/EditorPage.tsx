@@ -29,13 +29,20 @@ export default function EditorPage({ cvId }: { cvId?: string }) {
     }
   };
 
-  const printPdf = () => {
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const downloadPdf = async () => {
     lib.saveNow();
-    const { name } = lib.latest().cv.personal;
-    const prev = document.title;
-    document.title = name ? `${name} - CV` : "CV";
-    window.print();
-    document.title = prev;
+    setPdfBusy(true);
+    try {
+      const { cv } = lib.latest();
+      const { downloadPdf } = await import("../components/preview/exportPdf");
+      await downloadPdf(cv, cv.personal.name ? `${cv.personal.name} - CV` : lib.latest().name);
+    } catch (e) {
+      console.error(e);
+      alert("Couldn't create the PDF. You can still use your browser's Print → Save as PDF.");
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const create = (name: string, data: CV) => {
@@ -43,10 +50,10 @@ export default function EditorPage({ cvId }: { cvId?: string }) {
     setShowLibrary(false);
   };
 
-  useShortcuts({ s: lib.saveNow, o: () => setShowLibrary((v) => !v), p: printPdf, e: exportJson });
+  useShortcuts({ s: lib.saveNow, o: () => setShowLibrary((v) => !v), e: exportJson });
 
   return (
-    <div className={`app mode-${ui.mode} ${ui.tips ? "" : "no-tips"}`}>
+    <div className="flex h-full flex-col print:h-auto">
       <TopBar
         name={lib.current?.name ?? ""}
         status={lib.status}
@@ -57,16 +64,23 @@ export default function EditorPage({ cvId }: { cvId?: string }) {
         onOpen={() => setShowLibrary(true)}
         onImport={importJson}
         onExport={exportJson}
-        onPdf={printPdf}
+        onPdf={downloadPdf}
+        pdfBusy={pdfBusy}
       />
       {lib.status === "error" && (
-        <div className="banner">Browser storage is full. Remove the photo or delete old CVs, and use Export to keep a backup.</div>
+        <div className="border-b border-line px-4 py-2 text-[13px] text-amber-700 print:hidden">Browser storage is full. Remove the photo or delete old CVs, and use Export to keep a backup.</div>
       )}
-      <main className={`workspace show-${tab} ${ui.preview ? "" : "no-preview"}`}>
-        <section className="editor-pane">
+      <main
+        className={`grid min-h-0 flex-1 grid-cols-1 print:block ${
+          ui.preview ? "md:grid-cols-[minmax(360px,480px)_1fr]" : "md:grid-cols-[minmax(0,720px)] md:justify-center"
+        }`}
+      >
+        <section className={`overflow-y-auto print:hidden md:border-r md:border-line ${ui.preview ? "" : "md:border-l"} ${tab === "preview" ? "max-md:hidden" : ""}`}>
           <Editor cv={lib.cv} setCv={lib.setCv} />
         </section>
-        <section className="preview-pane">
+        <section
+          className={`flex overflow-hidden bg-canvas print:block! print:overflow-visible print:bg-white ${tab === "edit" ? "max-md:hidden" : ""} ${ui.preview ? "" : "md:hidden"}`}
+        >
           <Preview cv={lib.cv} setCv={lib.setCv} />
         </section>
       </main>
