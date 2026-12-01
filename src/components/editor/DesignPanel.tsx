@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { defaultSections, designFor, PRESETS, resolveSections, templateName, type Design, type SectionConfig } from "../../lib/design";
+import { defaultSections, designFor, resolveSections, templateName, withDesign, type Design, type SectionConfig } from "../../lib/design";
 import { CV_LANGUAGES, STRINGS, type HeadingKey } from "../../lib/i18n";
 import { moveAt } from "../../lib/list";
 import { FONTS, type CV, type SetCv, type Settings } from "../../lib/types";
@@ -36,13 +36,7 @@ export default function DesignPanel({ cv, setCv }: { cv: CV; setCv: SetCv }) {
     setCv((c) => ({ ...c, settings: { ...c.settings, [k]: v } }));
 
   /** Store a change for the current template; values equal to the preset are dropped. */
-  const set = <K extends keyof Design>(k: K) => (v: Design[K]) =>
-    setCv((c) => {
-      const t = c.settings.template;
-      const next: Partial<Design> = { ...c.settings.designOverrides[t], [k]: v };
-      if (PRESETS[t][k] === v) delete next[k];
-      return { ...c, settings: { ...c.settings, designOverrides: { ...c.settings.designOverrides, [t]: next } } };
-    });
+  const set = <K extends keyof Design>(k: K) => (v: Design[K]) => setCv((c) => withDesign(c, k, v));
 
   const updateSections = (fn: (list: SectionConfig[]) => SectionConfig[]) =>
     setCv((c) => ({ ...c, settings: { ...c.settings, sections: fn(resolveSections(c)) } }));
@@ -97,8 +91,6 @@ export default function DesignPanel({ cv, setCv }: { cv: CV; setCv: SetCv }) {
               <Select label="Alignment" value={d.headerAlign} onChange={set("headerAlign")} options={options({ left: "Left", center: "Centred" })} />
               <Slider label="Name size" value={d.nameSize} min={22} max={48} unit="px" onChange={set("nameSize")} />
               <Select label="Name style" value={d.nameStyle} onChange={set("nameStyle")} options={options({ normal: "Normal", spaced: "Spaced capitals" })} />
-              <Select label="Photo shape" value={d.photoShape} onChange={set("photoShape")}
-                options={options({ circle: "Circle", rounded: "Rounded", square: "Square" })} />
             </Group>
 
             <Group title="Section headings">

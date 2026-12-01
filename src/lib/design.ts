@@ -11,7 +11,12 @@ export interface Design {
   headerStyle: "plain" | "line" | "band" | "accentBand" | "rules";
   nameSize: number;
   nameStyle: "normal" | "spaced";
-  photoShape: "circle" | "rounded" | "square";
+  photoShape: "circle" | "rounded" | "square" | "portrait";
+  /** percent of the template's default photo size */
+  photoSize: number;
+  photoBorder: "none" | "thin" | "accent" | "ring";
+  photoColor: "color" | "grayscale";
+  photoShadow: boolean;
   headingStyle: "plain" | "underline" | "bar" | "lines" | "label";
   headingColor: "accent" | "text";
   headingCase: "upper" | "normal";
@@ -25,7 +30,8 @@ export interface Design {
 
 const BASE: Design = {
   layout: "single", sidePosition: "right", sideWidth: 230, sideBackground: "none",
-  headerAlign: "left", headerStyle: "plain", nameSize: 34, nameStyle: "normal", photoShape: "circle",
+  headerAlign: "left", headerStyle: "plain", nameSize: 34, nameStyle: "normal",
+  photoShape: "circle", photoSize: 100, photoBorder: "none", photoColor: "color", photoShadow: false,
   headingStyle: "plain", headingColor: "accent", headingCase: "upper", headingFont: "same",
   entryStyle: "standard", fontSize: 13.5, lineHeight: 1.5, margin: 52, sectionGap: 20,
 };
@@ -70,6 +76,14 @@ export const designFor = (cv: CV, template: Template = cv.settings.template): De
   ...PRESETS[template],
   ...cv.settings.designOverrides[template],
 });
+
+/** The CV with one design option changed for its current template; values equal to the preset are dropped. */
+export function withDesign<K extends keyof Design>(c: CV, k: K, v: Design[K]): CV {
+  const t = c.settings.template;
+  const next: Partial<Design> = { ...c.settings.designOverrides[t], [k]: v };
+  if (PRESETS[t][k] === v) delete next[k];
+  return { ...c, settings: { ...c.settings, designOverrides: { ...c.settings.designOverrides, [t]: next } } };
+}
 
 export interface SectionConfig {
   /** a HeadingKey, or "custom:<id>" */

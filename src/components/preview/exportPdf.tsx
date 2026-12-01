@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { CV } from "../../lib/types";
 import { CVDocument, PAGE } from "./CVDocument";
+import { CONTINUED_MARGIN, contentBottom, pageStarts, textLines, type Box } from "./pagination";
 
 // The page is drawn as a high-resolution image (exactly what the preview shows), with an invisible
 // text layer on top so the text stays selectable and readable by applicant tracking systems, plus
@@ -12,10 +13,7 @@ import { CVDocument, PAGE } from "./CVDocument";
 const A4 = { width: 595.28, height: 841.89 }; // pt
 const PT = A4.width / PAGE.width; // pt per CSS px
 const RESOLUTION = 3;
-const CONTINUED_MARGIN = 40; // px of breathing room where a page break cuts the CV
 
-interface Box { top: number; bottom: number; left: number; width: number }
-interface TextLine extends Box { text: string; fontSize: number }
 interface LinkBox extends Box { url: string }
 
 async function renderOffscreen(cv: CV) {
@@ -27,35 +25,6 @@ async function renderOffscreen(cv: CV) {
   await document.fonts.ready;
   await Promise.all([...host.querySelectorAll("img")].map((img) => img.decode().catch(() => {})));
   return { page: host.firstElementChild as HTMLElement, dispose: () => { root.unmount(); host.remove(); } };
-}
-
-/** Every visible line of text, word by word, relative to the page. */
-function textLines(page: HTMLElement): TextLine[] {
-  const origin = page.getBoundingClientRect();
-  const range = document.createRange();
-  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
-  const lines: TextLine[] = [];
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const style = getComputedStyle(node.parentElement!);
-    const upper = style.textTransform === "uppercase";
-    let line: TextLine | undefined;
-    for (const m of node.textContent!.matchAll(/\S+/g)) {
-      range.setStart(node, m.index);
-      range.setEnd(node, m.index + m[0].length);
-      const r = range.getBoundingClientRect();
-      if (!r.width) continue;
-      const word = upper ? m[0].toUpperCase() : m[0];
-      const top = r.top - origin.top;
-      if (line && Math.abs(top - line.top) < 2) {
-        line.text += ` ${word}`;
-        line.width = r.right - origin.left - line.left;
-      } else {
-        line = { text: word, top, bottom: r.bottom - origin.top, left: r.left - origin.left, width: r.width, fontSize: parseFloat(style.fontSize) };
-        lines.push(line);
-      }
-    }
-  }
-  return lines;
 }
 
 function links(page: HTMLElement): LinkBox[] {
@@ -126,27 +95,6 @@ async function rasterize(page: HTMLElement) {
   return canvas;
 }
 
-/** Where each PDF page starts, moving cuts up so no line of text is split. */
-function pageStarts(height: number, lines: TextLine[]) {
-  const starts = [0];
-  for (;;) {
-    const start = starts[starts.length - 1];
-    const room = PAGE.height - (starts.length > 1 ? CONTINUED_MARGIN : 0) - CONTINUED_MARGIN;
-    if (height - start <= PAGE.height - (starts.length > 1 ? CONTINUED_MARGIN : 0)) return starts;
-    let cut = start + room;
-    for (let moved = true; moved; ) {
-      moved = false;
-      for (const l of lines) {
-        if (l.top < cut && l.bottom > cut) {
-          cut = l.top - 2;
-          moved = true;
-        }
-      }
-    }
-    starts.push(cut > start + room / 2 ? cut : start + room);
-  }
-}
-
 async function loadFont(pdf: jsPDF) {
   const bytes = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
   let binary = "";
@@ -163,7 +111,7 @@ export async function downloadPdf(cv: CV, fileName: string) {
     const lines = textLines(page);
     const linkBoxes = links(page);
     const image = await rasterize(page);
-    const starts = pageStarts(height, lines);
+    const starts = pageStarts(lines, contentBottom(page, lines));
 
     const pdf = new jsPDF({ unit: "pt", format: "a4" });
     pdf.setProperties({ title: fileName });
@@ -182,7 +130,7 @@ export async function downloadPdf(cv: CV, fileName: string) {
       ctx.drawImage(image, 0, px(start), sheet.width, px(end - start), 0, px(offset), sheet.width, px(end - start));
       const used = offset + end - start;
       const filler = Math.max(0, Math.min(end, image.height / RESOLUTION) - 1);
-      ctx.drawImage(image, 0, px(filler), sheet.width, 1, 0, px(used), sheet.width, sheet.height - px(used));
+      if (px(used) < sheet.height) ctx.drawImage(image, 0, px(filler), sheet.width, 1, 0, px(used), sheet.width, sheet.height - px(used));
 
       if (i) pdf.addPage();
       pdf.addImage(sheet.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, A4.width, A4.height);

@@ -7,6 +7,7 @@ import {
 import { useAdvanced, useUi } from "../../lib/ui";
 import { Area, Check, Field, Hint, Select, Slider, options } from "../common/fields";
 import { addLink, btn, dangerLink, grid, iconBtn, iconBtnDanger, input, link } from "../common/styles";
+import { designFor, withDesign, type Design } from "../../lib/design";
 import DesignPanel from "./DesignPanel";
 
 type Spec<T> = [key: keyof T & string, label: string, opts?: { type?: string; wide?: boolean; rows?: number; placeholder?: string }];
@@ -173,6 +174,23 @@ function readPhoto(file: File, done: (dataUrl: string) => void) {
   img.src = URL.createObjectURL(file);
 }
 
+/** Shape and style of the photo, stored with the current template's design. */
+function PhotoStyle({ cv, setCv }: { cv: CV; setCv: SetCv }) {
+  const d = designFor(cv);
+  const set = <K extends keyof Design>(k: K) => (v: Design[K]) => setCv((c) => withDesign(c, k, v));
+  return (
+    <div className={grid}>
+      <Select label="Photo shape" value={d.photoShape} onChange={set("photoShape")}
+        options={options({ circle: "Circle", rounded: "Rounded square", square: "Square", portrait: "Portrait" })} />
+      <Slider label="Photo size" value={d.photoSize} min={60} max={150} step={5} unit="%" onChange={set("photoSize")} />
+      <Select label="Border" value={d.photoBorder} onChange={set("photoBorder")}
+        options={options({ none: "None", thin: "Thin line", accent: "Accent colour", ring: "Accent ring with gap" })} />
+      <Select label="Colour" value={d.photoColor} onChange={set("photoColor")} options={options({ color: "Colour", grayscale: "Black & white" })} />
+      <Check className="col-span-full" label="Soft shadow" checked={d.photoShadow} onChange={set("photoShadow")} />
+    </div>
+  );
+}
+
 function AddCategory({ onAdd }: { onAdd: (title: string) => void }) {
   const [name, setName] = useState<string | null>(null);
   const close = () => setName(null);
@@ -226,6 +244,7 @@ export default function Editor({ cv, setCv }: { cv: CV; setCv: SetCv }) {
           </label>
           {p.photo && <button className={btn} onClick={() => setPersonal("photo")("")}>Remove</button>}
         </div>
+        {p.photo && <PhotoStyle cv={cv} setCv={setCv} />}
         <LinkIconOptions cv={cv} setSetting={setSetting} />
         <Hint>A photo is optional. Leave it out when applying in the UK, US, Ireland or Canada.</Hint>
         <div className={grid}>

@@ -378,14 +378,25 @@ function Photo({ cv }: { cv: CV }) {
   const { d, col, colored } = usePlace();
   if (!cv.personal.photo) return null;
   const side = col === "side";
+  const width = Math.round(((side ? 110 : 96) * d.photoSize) / 100);
+  const ring = colored ? "var(--on-accent)" : "var(--accent)";
   return (
     <img
       className={cx(
         "shrink-0 object-cover",
-        { circle: "rounded-full", rounded: "rounded-xl", square: "" }[d.photoShape],
-        side ? "mb-4 size-[110px]" : "size-24",
-        side && colored && "border-3 border-(--track)",
+        { circle: "rounded-full", rounded: "rounded-xl", square: "", portrait: "rounded-lg" }[d.photoShape],
+        side && "mb-4",
+        d.photoBorder === "none" && side && colored && "border-3 border-(--track)",
+        d.photoBorder === "thin" && "border border-(--rule)",
+        d.photoColor === "grayscale" && "grayscale",
+        d.photoShadow && "shadow-[0_4px_14px_rgba(0,0,0,.18)]",
       )}
+      style={{
+        width,
+        height: d.photoShape === "portrait" ? Math.round(width * 1.25) : width,
+        ...(d.photoBorder === "accent" && { border: `3px solid ${ring}` }),
+        ...(d.photoBorder === "ring" && { outline: `2px solid ${ring}`, outlineOffset: 3, margin: side ? "5px 5px 21px" : 5 }),
+      }}
       src={cv.personal.photo}
       alt=""
     />
